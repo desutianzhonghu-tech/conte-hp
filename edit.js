@@ -907,6 +907,17 @@
       return (ja ? ja.textContent : '') + ' / ' + (en ? en.textContent : '');
     }
 
+    // datetime-local値から表示用テキストを生成（例: "3/4 18:00~"）
+    function formatReleaseDateDisplay(dtVal) {
+      const d = new Date(dtVal);
+      if (isNaN(d.getTime())) return dtVal;
+      const month = d.getMonth() + 1;
+      const day = d.getDate();
+      const hours = String(d.getHours()).padStart(2, '0');
+      const minutes = String(d.getMinutes()).padStart(2, '0');
+      return month + '/' + day + ' ' + hours + ':' + minutes + '~';
+    }
+
     showCollectionGrid();
 
     function showCollectionGrid() {
@@ -1053,8 +1064,8 @@
             <button type="button" class="ep-status-btn${currentStatus === 'coming' ? ' active' : ''}" data-status="coming" style="padding:0.45em 1em;font-size:0.72rem;font-family:inherit;border:1px solid #d5cfc9;background:${currentStatus === 'coming' ? '#3d2f28' : '#fff'};color:${currentStatus === 'coming' ? '#faf9f7' : '#6b5d54'};cursor:pointer;transition:all 0.15s">Coming Soon</button>
           </div>
           <div id="ep-coll-release-row" style="margin-top:0.5rem;display:${isComingSoon ? 'block' : 'none'}">
-            <label class="ep-label">販売開始日（任意）</label>
-            <input class="ep-input" id="ep-coll-release" value="${releaseDate}" placeholder="例: 3.15 sat">
+            <label class="ep-label">販売開始日時</label>
+            <input type="datetime-local" class="ep-input" id="ep-coll-release-dt" value="${item.dataset.releaseDatetime || ''}">
           </div>
 
           <label class="ep-label">写真</label>
@@ -1127,6 +1138,7 @@
           delete item.dataset.soldOut;
           delete item.dataset.comingSoon;
           delete item.dataset.releaseDate;
+          delete item.dataset.releaseDatetime;
 
           // Remove existing badges
           item.querySelectorAll('.collection-status-badge').forEach(el => el.remove());
@@ -1139,12 +1151,17 @@
             item.appendChild(badge);
           } else if (status === 'coming') {
             item.dataset.comingSoon = 'true';
-            const releaseVal = body.querySelector('#ep-coll-release').value;
-            if (releaseVal) item.dataset.releaseDate = releaseVal;
+            const dtVal = body.querySelector('#ep-coll-release-dt').value;
+            if (dtVal) {
+              item.dataset.releaseDatetime = dtVal;
+              const displayDate = formatReleaseDateDisplay(dtVal);
+              item.dataset.releaseDate = displayDate;
+            }
             const badge = document.createElement('div');
             badge.className = 'collection-status-badge coming-soon';
             let badgeHtml = '<span class="badge-line"></span> coming soon <span class="badge-line"></span>';
-            if (releaseVal) badgeHtml += '<span class="badge-date">' + releaseVal + '</span>';
+            const releaseDate = item.dataset.releaseDate || '';
+            if (releaseDate) badgeHtml += '<span class="badge-date">' + releaseDate + '</span>';
             badge.innerHTML = badgeHtml;
             item.appendChild(badge);
           }
@@ -1157,15 +1174,25 @@
         });
       });
 
-      // Release date input
-      const releaseInput = body.querySelector('#ep-coll-release');
-      if (releaseInput) {
-        releaseInput.addEventListener('input', () => {
+      // Release datetime input
+      const releaseDtInput = body.querySelector('#ep-coll-release-dt');
+      if (releaseDtInput) {
+        releaseDtInput.addEventListener('input', () => {
           if (item.dataset.comingSoon === 'true') {
-            if (releaseInput.value) {
-              item.dataset.releaseDate = releaseInput.value;
+            if (releaseDtInput.value) {
+              item.dataset.releaseDatetime = releaseDtInput.value;
+              const displayDate = formatReleaseDateDisplay(releaseDtInput.value);
+              item.dataset.releaseDate = displayDate;
             } else {
+              delete item.dataset.releaseDatetime;
               delete item.dataset.releaseDate;
+            }
+            // Update badge
+            const badge = item.querySelector('.collection-status-badge.coming-soon');
+            if (badge) {
+              let badgeHtml = '<span class="badge-line"></span> coming soon <span class="badge-line"></span>';
+              if (item.dataset.releaseDate) badgeHtml += '<span class="badge-date">' + item.dataset.releaseDate + '</span>';
+              badge.innerHTML = badgeHtml;
             }
             updateItemOverlay(item);
           }
@@ -1758,6 +1785,17 @@
           wrapper.parentNode.insertBefore(img, wrapper);
         }
         wrapper.remove();
+      });
+
+      // 期限切れのcoming soonを販売中に切替
+      clone.querySelectorAll('.collection-item[data-coming-soon="true"]').forEach(item => {
+        const dt = item.dataset.releaseDatetime;
+        if (dt && new Date(dt) <= new Date()) {
+          delete item.dataset.comingSoon;
+          delete item.dataset.releaseDate;
+          delete item.dataset.releaseDatetime;
+          item.querySelectorAll('.collection-status-badge.coming-soon').forEach(el => el.remove());
+        }
       });
 
       clone.querySelector('body')?.classList.remove('edit-mode');

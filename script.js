@@ -653,6 +653,16 @@ function initCollectionInfo() {
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
   const items = document.querySelectorAll('.collection-item');
 
+  // 期限切れのcoming soonを販売中に自動切替
+  items.forEach(item => {
+    const dt = item.dataset.releaseDatetime;
+    if (item.dataset.comingSoon === 'true' && dt && new Date(dt) <= new Date()) {
+      delete item.dataset.comingSoon;
+      delete item.dataset.releaseDate;
+      delete item.dataset.releaseDatetime;
+    }
+  });
+
   items.forEach(item => {
     // Clean up any pre-existing overlays/bottom bars from saved HTML
     item.querySelectorAll('.collection-item-bottom, .collection-auto-overlay, .collection-status-badge, .collection-drag-handle').forEach(el => el.remove());
@@ -721,6 +731,45 @@ function initCollectionInfo() {
   });
 }
 
+// --- Coming Soon Auto-Switch (periodic check) ---
+function initComingSoonAutoSwitch() {
+  setInterval(() => {
+    const now = new Date();
+    document.querySelectorAll('.collection-item[data-coming-soon="true"]').forEach(item => {
+      const dt = item.dataset.releaseDatetime;
+      if (!dt || new Date(dt) > now) return;
+
+      // Remove coming soon attributes
+      delete item.dataset.comingSoon;
+      delete item.dataset.releaseDate;
+      delete item.dataset.releaseDatetime;
+
+      // Remove badge
+      item.querySelectorAll('.collection-status-badge.coming-soon').forEach(el => el.remove());
+
+      // Update bottom bar (PC)
+      const nameJa = item.querySelector('.theme-name-ja')?.textContent || '';
+      const price = item.querySelector('.collection-price')?.textContent || '';
+      const buyLink = item.querySelector('.collection-buy')?.href || 'https://conte.base.ec';
+
+      const bottom = item.querySelector('.collection-item-bottom');
+      if (bottom) {
+        bottom.innerHTML = '<span class="bottom-name">' + nameJa + '</span>' +
+          '<span class="bottom-price">' + price + '</span>' +
+          '<a class="bottom-buy" href="' + buyLink + '" target="_blank" rel="noopener">購入 →</a>';
+      }
+
+      // Update auto-overlay (mobile)
+      const autoOverlay = item.querySelector('.collection-auto-overlay');
+      if (autoOverlay) {
+        autoOverlay.innerHTML = '<span class="auto-name">' + nameJa + '</span>' +
+          '<span class="auto-price">' + price + '</span>' +
+          '<a class="auto-buy" href="' + buyLink + '" target="_blank" rel="noopener">購入 →</a>';
+      }
+    });
+  }, 60000); // 1分ごと
+}
+
 // --- Init ---
 document.addEventListener('DOMContentLoaded', () => {
   applyCollectionOrder();
@@ -736,4 +785,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initCinematic();
   initSlideUp();
   initEditMode();
+  initComingSoonAutoSwitch();
 });

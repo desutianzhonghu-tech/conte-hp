@@ -274,6 +274,7 @@ label{display:block;font-size:13px;font-weight:500;color:#6b5d54;margin-bottom:6
   var borderWidthGroup = document.getElementById('borderWidthGroup');
 
   var selectedFiles = [];
+  var previewObjectUrls = [];
   var settings = {
     fps: 12,
     filter: 'none',
@@ -313,26 +314,28 @@ label{display:block;font-size:13px;font-weight:500;color:#6b5d54;margin-bottom:6
     detectAspectRatio();
   }
 
+  function revokePreviewObjectUrls(){
+    previewObjectUrls.forEach(function(url){ URL.revokeObjectURL(url); });
+    previewObjectUrls = [];
+  }
+
   function renderPreview(){
+    revokePreviewObjectUrls();
     if(!selectedFiles.length){ previewArea.innerHTML=''; return; }
-    var max = Math.min(selectedFiles.length, 60);
     var html = '<div class="preview-list" id="sortableList">';
-    for(var i=0;i<max;i++){
+    for(var i=0;i<selectedFiles.length;i++){
       html += '<div class="flip-thumb" draggable="true" data-index="'+i+'">';
-      html += '<img data-index="'+i+'">';
+      html += '<img data-index="'+i+'" loading="lazy">';
       html += '<div class="num">'+(i+1)+'</div></div>';
-    }
-    if(selectedFiles.length > max){
-      html += '<div style="display:flex;align-items:center;justify-content:center;width:56px;height:56px;background:#f0ebe5;border-radius:4px;font-size:12px;color:#6b5d54">+'+(selectedFiles.length-max)+'</div>';
     }
     html += '</div><div class="sort-hint">ドラッグで並び替え可能</div>';
     previewArea.innerHTML = html;
 
     previewArea.querySelectorAll('img[data-index]').forEach(function(img){
       var idx = parseInt(img.getAttribute('data-index'));
-      var reader = new FileReader();
-      reader.onload = function(e){ img.src = e.target.result; };
-      reader.readAsDataURL(selectedFiles[idx]);
+      var url = URL.createObjectURL(selectedFiles[idx]);
+      previewObjectUrls.push(url);
+      img.src = url;
     });
     initSortable();
   }
